@@ -1,4 +1,426 @@
-for (let i = 0; i < lineEls.length; i++) {
+(t);
+
+      <!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>для тебе 🌸</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Декоративне вікно коду знизу, як на відео */
+    .code-window {
+      position: fixed;
+      left: 50%;
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      transform: translateX(-50%);
+      width: min(92vw, 430px);
+      background: rgba(18, 19, 24, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      z-index: 10;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .code-window.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 20px);
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.65);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+    .close-btn {
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 15px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .code-body {
+      height: 126px;
+      overflow: hidden;
+      position: relative;
+      padding: 10px 0;
+      font-size: 11.5px;
+      line-height: 1.65;
+    }
+    .code-lines {
+      will-change: transform;
+      padding: 0 12px;
+    }
+    .line {
+      display: flex;
+      gap: 12px;
+      white-space: pre;
+      color: #d4d7e0;
+      padding: 0 6px;
+      border-radius: 4px;
+    }
+    .line.active {
+      background: rgba(255, 110, 175, 0.14);
+    }
+    .ln {
+      width: 22px;
+      text-align: right;
+      color: rgba(255, 255, 255, 0.28);
+      flex-shrink: 0;
+    }
+    .kw { color: #ff7ab2; }
+    .fn { color: #78dce8; }
+    .num { color: #ab9df2; }
+    .str { color: #ffd866; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="code-window" id="codeWindow">
+    <div class="code-header">
+      <div class="dots">
+        <span class="dot r"></span>
+        <span class="dot y"></span>
+        <span class="dot g"></span>
+      </div>
+      <span>bloom.py — main()</span>
+      <button class="close-btn" id="closeCode" aria-label="Закрити">×</button>
+    </div>
+    <div class="code-body">
+      <div class="code-lines" id="codeLines"></div>
+    </div>
+  </div>
+
+  <script>
+    // 1. Ініціалізація Telegram WebApp та читання переданого тексту
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#000000');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#000000');
+    }
+
+    function decodeBase64Url(str) {
+      try {
+        const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+        const bin = atob(b64 + pad);
+        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      } catch {
+        return null;
+      }
+    }
+
+    function getUserPhrase() {
+      const startParam = tg?.initDataUnsafe?.start_param;
+      if (startParam) {
+        const decoded = decodeBase64Url(startParam);
+        if (decoded && decoded.trim()) return decoded.trim() + ' ';
+      }
+      const urlText = new URLSearchParams(window.location.search).get('text');
+      if (urlText && urlText.trim()) return urlText.trim() + ' ';
+      return 'для тебе ';
+    }
+
+    const WORD = getUserPhrase();
+
+    // 2. Декоративний код у нижньому вікні
+    const rawCode = [
+      '<span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):',
+      '    k, length = LAYERS[layer]',
+      '    phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span>',
+      '    tilt = <span class="fn">mix</span>(<span class="num">0.06</span>, <span class="num">0.30</span> + layer * <span class="num">0.21</span>, <span class="fn">ease</span>(bloom))',
+      '    a = tilt + <span class="fn">curl</span>(bloom) * u * u',
+      '    width = length * math.<span class="fn">sin</span>(math.pi * u) ** <span class="num">0.75</span>',
+      '    <span class="kw">return</span> <span class="fn">rotate</span>(phi, <span class="fn">along</span>(u * length, a), v * width)',
+      '',
+      '<span class="kw">def</span> <span class="fn">shade</span>(normal, light=(<span class="num">-0.45</span>, <span class="num">-0.70</span>, <span class="num">0.55</span>)):',
+      '    diffuse = <span class="fn">max</span>(<span class="num">0.0</span>, <span class="fn">dot</span>(normal, light))',
+      '    rim = (<span class="num">1.0</span> - <span class="fn">abs</span>(normal.z)) ** <span class="num">2.2</span> * <span class="num">0.35</span>',
+      '    <span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim',
+      '',
+      '<span class="kw">def</span> <span class="fn">render</span>(screen, t):',
+      '    bloom = <span class="fn">ease</span>((t - <span class="num">0.7</span>) / <span class="num">4.3</span>)',
+      '    zbuf = [[math.inf] * screen.cols <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(screen.rows)]',
+      '    <span class="kw">for</span> layer, (k, _) <span class="kw">in</span> <span class="fn">enumerate</span>(LAYERS):',
+      '        <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(k):',
+      '            <span class="kw">for</span> u, v <span class="kw">in</span> <span class="fn">grid</span>(<span class="num">16</span>, <span class="num">13</span>):',
+      '                p, n = <span class="fn">petal</span>(layer, i, u, v, bloom)',
+      '                x, y, depth = <span class="fn">project</span>(p, yaw=t * <span class="num">0.45</span>)',
+      '                <span class="kw">if</span> depth &lt; zbuf[y][x]:',
+      '                    zbuf[y][x] = depth',
+      '                    ch = WORD[(x + y * <span class="num">3</span>) % <span class="fn">len</span>(WORD)]',
+      '                    screen.<span class="fn">put</span>(x, y, ch, <span class="fn">pink</span>(<span class="fn">shade</span>(n)))',
+      '    screen.<span class="fn">glow</span>(radius=<span class="num">5</span>, strength=<span class="num">0.55</span>)',
+      '',
+      '<span class="kw">def</span> <span class="fn">dissolve</span>(particles, dt, t):',
+      '    <span class="kw">for</span> p <span class="kw">in</span> particles:',
+      '        p.x += p.vx * dt',
+      '        p.y += math.<span class="fn">sin</span>(t * <span class="num">3</span> + p.phase) * <span class="num">18</span> * dt',
+      '        p.<span class="fn">fade</span>(<span class="num">1.7</span>)',
+      '',
+      '<span class="kw">def</span> <span class="fn">main</span>():',
+          screen = <span class="fn">Screen</span>(title=<span class="str">"${WORD.trim()} 🌸"</span>),
+      '    <span class="kw">while</span> screen.open:',
+      '        t = screen.time % <span class="num">15</span>',
+      '        <span class="fn">render</span>(screen, t) <span class="kw">if</span> t &lt; <span class="num">10.6</span> <span class="kw">else</span> <span class="fn">dissolve</sp
+            an>(screen)',
+      '        screen.<span class="fn">flip</span>(fps=<span class="num">60</span>)'
+    ];
+    const codeLinesEl = document.getElementById('codeLines');
+    codeLinesEl.innerHTML = rawCode
+      .map((html, idx) => <div class="line" data-i="${idx}"><span class="ln">${idx + 6}</span><span>${html}</span></div>)
+      .join('');
+    const lineEls = Array.from(codeLinesEl.children);
+
+    document.getElementById('closeCode').addEventListener('click', () => {
+      document.getElementById('codeWindow').classList.add('hidden');
+    });
+
+    // 3. Налаштування Canvas і 3D-математики квітки
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const glowCanvas = document.createElement('canvas');
+    const glowCtx = glowCanvas.getContext('2d');
+
+    let W = 0, H = 0, DPR = 1;
+    let cellW = 9, cellH = 11, cols = 50, rows = 44;
+
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * DPR);
+      canvas.height = Math.floor(H * DPR);
+      glowCanvas.width = Math.floor(W * 0.5);
+      glowCanvas.height = Math.floor(H * 0.5);
+
+      const minDim = Math.min(W, H);
+      cellH = Math.max(9, Math.min(13, Math.round(minDim / 42)));
+      cellW = Math.round(cellH * 0.78);
+      cols = Math.ceil(W / cellW);
+      rows = Math.ceil(H / cellH);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const LAYERS = [
+      { k: 5,  len: 0.44, baseTilt: 0.28, yOff: 0.14, phase: 0.0 },
+      { k: 7,  len: 0.68, baseTilt: 0.52, yOff: 0.07, phase: 0.42 },
+      { k: 9,  len: 0.92, baseTilt: 0.76, yOff: 0.00, phase: 0.85 },
+      { k: 11, len: 1.12, baseTilt: 0.98, yOff: -0.07, phase: 1.28 }
+    ];
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const ease = (x) => {
+      const t = clamp(x, 0, 1);
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    };
+
+    function petalPoint(layerIdx, i, u, v, bloom) {
+      const L = LAYERS[layerIdx];
+      const phi = (2 * Math.PI * i) / L.k + L.phase;
+      const tilt = mix(0.06 + layerIdx * 0.04, L.baseTilt, bloom);
+      const curl = 0.24 * bloom * u * u;
+      const a = tilt + curl;
+
+      const along = u * L.len;
+      const rad = along * Math.sin(a) + 0.05;
+      const cup = 0.14 * u * (1 - v * v);
+      const py = along * Math.cos(a) + L.yOff - 0.10 * v * v * u + cup * 0.25;
+      const width = L.len * 0.42 * Math.pow(Math.sin(Math.PI * u), 0.75);
+      const tang = v * width;
+
+      const cp = Math.cos(phi), sp = Math.sin(phi);
+      return {
+        x: rad * cp - tang * sp,
+        y: py,
+        z: rad * sp + tang * cp
+      };
+    }
+
+    function normalize(v) {
+      const len = Math.hypot(v.x, v.y, v.z) || 1;
+      return { x: v.x / len, y: v.y / len, z: v.z / len };
+    }
+
+    const LIGHT = normalize({ x: -0.45, y: 0.65, z: 0.60 });
+
+    function petalColor(shade) {
+      const s = clamp(shade, 0, 1);
+      let r, g, b;
+      if (s < 0.4) {
+        const k = s / 0.4;
+        r = mix(95, 205, k);
+        g = mix(10, 28, k);
+        b = mix(52, 108, k);
+      } else if (s < 0.8) {
+        const k = (s - 0.4) / 0.4;
+        r = mix(205, 255, k);
+        g = mix(28, 120, k);
+        b = mix(108, 185, k);
+      } else {
+        const k = (s - 0.8) / 0.2;
+        r = 255;
+        g = mix(120, 242, k);
+        b = mix(185, 250, k);
+      }
+      return rgb(${r | 0},${g | 0},${b | 0});
+    }
+
+    const CYCLE = 15.0;
+    const DISSOLVE_AT = 10.6;
+    let particles = [];
+    let isDissolving = false;
+    let lastGrid = [];
+    let startTime = performance.now();
+    let prevTime = startTime;
+
+    function buildFlowerFrame(t) {
+      const bloom = ease((t - 0.5) / 4.3);
+      const scaleIn = ease(t / 1.1);
+      const yaw = t * 0.45;
+      const pitch = 0.78;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cx = Math.cos(pitch), sx = Math.sin(pitch);
+
+      const zbuf = new Float32Array(cols * rows).fill(-1e9);
+      const cells = new Array(cols * rows).fill(null);
+
+      const minDim = Math.min(W, H);
+      const focal = minDim * 0.98 * (0.25 + 0.75 * scaleIn);
+      const centerX = W * 0.5;
+      const centerY = H * 0.42;
+
+      const uSteps = 17;
+      const vSteps = 13;
+
+      for (let layer = 0; layer < LAYERS.length; layer++) {
+        const k = LAYERS[layer].k;
+        for (let i = 0; i < k; i++) {
+          for (let ui = 1; ui <= uSteps; ui++) {
+            const u = ui / (uSteps + 0.5);
+            for (let vi = 0; vi <= vSteps; vi++) {
+              const v = (vi / vSteps) * 2 - 1;
+              const p = petalPoint(layer, i, u, v, bloom);
+              const pu = petalPoint(layer, i, Math.min(0.99, u + 0.02), v, bloom);
+              const pv = petalPoint(layer, i, u, Math.min(1.0, v + 0.04), bloom);
+
+              // Нормаль поверхні
+              const du = { x: pu.x - p.x, y: pu.y - p.y, z: pu.z - p.z };
+              const dv = { x: pv.x - p.x, y: pv.y - p.y, z: pv.z - p.z };
+              const nRaw = normalize({
+                x: du.y * dv.z - du.z * dv.y,
+                y: du.z * dv.x - du.x * dv.z,
+                z: du.x * dv.y - du.y * dv.x
+              });
+
+              // Обертання навколо Y (yaw) та X (pitch)
+              const x1 = p.x * cy - p.z * sy;
+              const z1 = p.x * sy + p.z * cy;
+              const y2 = p.y * cx - z1 * sx;
+              const z2 = p.y * sx + z1 * cx;
+
+              const nx1 = nRaw.x * cy - nRaw.z * sy;
+              const nz1 = nRaw.x * sy + nRaw.z * cy;
+              const ny2 = nRaw.y * cx - nz1 * sx;
+              const nz2 = nRaw.y * sx + nz1 * cx;
+
+              const camDist = 3.25;
+              const invZ = focal / (camDist - z2);
+              const sxPos = centerX + x1 * invZ;
+              const syPos = centerY - y2 * invZ;
+
+              const gx = Math.floor(sxPos / cellW);
+              const gy = Math.floor(syPos / cellH);
+              if (gx < 0  gx >= cols  gy < 0 || gy >= rows) continue;
+
+              const idx = gy * cols + gx;
+              if (z2 > zbuf[idx]) {
+                zbuf[idx] = z2;
+                const dotL = Math.abs(nx1 * LIGHT.x + ny2 * LIGHT.y + nz2 * LIGHT.z);
+                const rim = Math.pow(1 - Math.abs(nz2), 2.2) * 0.35;
+                const shade = 0.10 + 0.78 * dotL + rim;
+                const ch = WORD[(gx + gy * 3) % WORD.length];
+                cells[idx] = {
+                  x: gx * cellW,
+                  y: gy * cellH,
+                  ch,
+                  shade,
+                  color: petalColor(shade)
+                };
+              }
+            }
+          }
+        }
+      }
+      return cells;
+    }
+
+    function spawnParticles(grid) {
+      particles = [];
+      const cx = W * 0.5;
+      const cy = H * 0.42;
+      for (const cell of grid) {
+        if (!cell) continue;
+        const dx = cell.x - cx;
+        const dy = cell.y - cy;
+        const angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.8;
+        const speed = 18 + Math.random() * 65;
+        particles.push({
+          x: cell.x,
+          y: cell.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 12,
+          ch: cell.ch,
+          color: cell.color,
+          shade: cell.shade,
+          alpha: 1,
+          decay: 0.25 + Math.random() * 0.28,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function updateCodeScroll(t) {
+      const progress = t / CYCLE;
+      const activeIdx = Math.min(rawCode.length - 1, Math.floor(progress * rawCode.length));
+      for (let i = 0; i < lineEls.length; i++) {
         lineEls[i].classList.toggle('active', i === activeIdx);
       }
       const lineH = 19;
@@ -12,7 +434,8 @@ for (let i = 0; i < lineEls.length; i++) {
       prevTime = now;
       const t = ((now - startTime) / 1000) % CYCLE;
 
-      updateCodeScroll(t);
+      updateCodeScroll
+            (t);
 
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       ctx.fillStyle = '#000';
@@ -64,7 +487,6 @@ for (let i = 0; i < lineEls.length; i++) {
         ctx.globalAlpha = 1;
         glowCtx.globalAlpha = 1;
       }
-
       // Накладання м'якого рожевого світіння (screen.glow)
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
