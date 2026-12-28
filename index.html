@@ -1,6 +1,4 @@
-(t);
-
-      <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
@@ -25,12 +23,10 @@
       width: 100%;
       height: 100%;
     }
-
-    /* Декоративне вікно коду знизу, як на відео */
     .code-window {
       position: fixed;
       left: 50%;
-      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      bottom: max(18px, env(safe-area-inset-bottom, 18px));
       transform: translateX(-50%);
       width: min(92vw, 430px);
       background: rgba(18, 19, 24, 0.88);
@@ -124,381 +120,362 @@
   </div>
 
   <script>
-    // 1. Ініціалізація Telegram WebApp та читання переданого тексту
-    const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-      if (tg.setHeaderColor) tg.setHeaderColor('#000000');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#000000');
-    }
-
-    function decodeBase64Url(str) {
-      try {
-        const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
-        const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
-        const bin = atob(b64 + pad);
-        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-        return new TextDecoder().decode(bytes);
-      } catch {
-        return null;
+  (function () {
+    var codeLinesEl = document.getElementById('codeLines');
+    try {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      if (tg) {
+        tg.ready();
+        tg.expand();
+        if (tg.setHeaderColor) tg.setHeaderColor('#000000');
+        if (tg.setBackgroundColor) tg.setBackgroundColor('#000000');
       }
-    }
 
-    function getUserPhrase() {
-      const startParam = tg?.initDataUnsafe?.start_param;
-      if (startParam) {
-        const decoded = decodeBase64Url(startParam);
-        if (decoded && decoded.trim()) return decoded.trim() + ' ';
+      function decodeBase64Url(str) {
+        try {
+          var b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+          var pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+          var bin = atob(b64 + pad);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return new TextDecoder().decode(bytes);
+        } catch (e) {
+          return null;
+        }
       }
-      const urlText = new URLSearchParams(window.location.search).get('text');
-      if (urlText && urlText.trim()) return urlText.trim() + ' ';
-      return 'для тебе ';
-    }
 
-    const WORD = getUserPhrase();
-
-    // 2. Декоративний код у нижньому вікні
-    const rawCode = [
-      '<span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):',
-      '    k, length = LAYERS[layer]',
-      '    phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span>',
-      '    tilt = <span class="fn">mix</span>(<span class="num">0.06</span>, <span class="num">0.30</span> + layer * <span class="num">0.21</span>, <span class="fn">ease</span>(bloom))',
-      '    a = tilt + <span class="fn">curl</span>(bloom) * u * u',
-      '    width = length * math.<span class="fn">sin</span>(math.pi * u) ** <span class="num">0.75</span>',
-      '    <span class="kw">return</span> <span class="fn">rotate</span>(phi, <span class="fn">along</span>(u * length, a), v * width)',
-      '',
-      '<span class="kw">def</span> <span class="fn">shade</span>(normal, light=(<span class="num">-0.45</span>, <span class="num">-0.70</span>, <span class="num">0.55</span>)):',
-      '    diffuse = <span class="fn">max</span>(<span class="num">0.0</span>, <span class="fn">dot</span>(normal, light))',
-      '    rim = (<span class="num">1.0</span> - <span class="fn">abs</span>(normal.z)) ** <span class="num">2.2</span> * <span class="num">0.35</span>',
-      '    <span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim',
-      '',
-      '<span class="kw">def</span> <span class="fn">render</span>(screen, t):',
-      '    bloom = <span class="fn">ease</span>((t - <span class="num">0.7</span>) / <span class="num">4.3</span>)',
-      '    zbuf = [[math.inf] * screen.cols <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(screen.rows)]',
-      '    <span class="kw">for</span> layer, (k, _) <span class="kw">in</span> <span class="fn">enumerate</span>(LAYERS):',
-      '        <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(k):',
-      '            <span class="kw">for</span> u, v <span class="kw">in</span> <span class="fn">grid</span>(<span class="num">16</span>, <span class="num">13</span>):',
-      '                p, n = <span class="fn">petal</span>(layer, i, u, v, bloom)',
-      '                x, y, depth = <span class="fn">project</span>(p, yaw=t * <span class="num">0.45</span>)',
-      '                <span class="kw">if</span> depth &lt; zbuf[y][x]:',
-      '                    zbuf[y][x] = depth',
-      '                    ch = WORD[(x + y * <span class="num">3</span>) % <span class="fn">len</span>(WORD)]',
-      '                    screen.<span class="fn">put</span>(x, y, ch, <span class="fn">pink</span>(<span class="fn">shade</span>(n)))',
-      '    screen.<span class="fn">glow</span>(radius=<span class="num">5</span>, strength=<span class="num">0.55</span>)',
-      '',
-      '<span class="kw">def</span> <span class="fn">dissolve</span>(particles, dt, t):',
-      '    <span class="kw">for</span> p <span class="kw">in</span> particles:',
-      '        p.x += p.vx * dt',
-      '        p.y += math.<span class="fn">sin</span>(t * <span class="num">3</span> + p.phase) * <span class="num">18</span> * dt',
-      '        p.<span class="fn">fade</span>(<span class="num">1.7</span>)',
-      '',
-      '<span class="kw">def</span> <span class="fn">main</span>():',
-          screen = <span class="fn">Screen</span>(title=<span class="str">"${WORD.trim()} 🌸"</span>),
-      '    <span class="kw">while</span> screen.open:',
-      '        t = screen.time % <span class="num">15</span>',
-      '        <span class="fn">render</span>(screen, t) <span class="kw">if</span> t &lt; <span class="num">10.6</span> <span class="kw">else</span> <span class="fn">dissolve</sp
-            an>(screen)',
-      '        screen.<span class="fn">flip</span>(fps=<span class="num">60</span>)'
-    ];
-    const codeLinesEl = document.getElementById('codeLines');
-    codeLinesEl.innerHTML = rawCode
-      .map((html, idx) => <div class="line" data-i="${idx}"><span class="ln">${idx + 6}</span><span>${html}</span></div>)
-      .join('');
-    const lineEls = Array.from(codeLinesEl.children);
-
-    document.getElementById('closeCode').addEventListener('click', () => {
-      document.getElementById('codeWindow').classList.add('hidden');
-    });
-
-    // 3. Налаштування Canvas і 3D-математики квітки
-    const canvas = document.getElementById('scene');
-    const ctx = canvas.getContext('2d');
-    const glowCanvas = document.createElement('canvas');
-    const glowCtx = glowCanvas.getContext('2d');
-
-    let W = 0, H = 0, DPR = 1;
-    let cellW = 9, cellH = 11, cols = 50, rows = 44;
-
-    function resize() {
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
-      W = window.innerWidth;
-      H = window.innerHeight;
-      canvas.width = Math.floor(W * DPR);
-      canvas.height = Math.floor(H * DPR);
-      glowCanvas.width = Math.floor(W * 0.5);
-      glowCanvas.height = Math.floor(H * 0.5);
-
-      const minDim = Math.min(W, H);
-      cellH = Math.max(9, Math.min(13, Math.round(minDim / 42)));
-      cellW = Math.round(cellH * 0.78);
-      cols = Math.ceil(W / cellW);
-      rows = Math.ceil(H / cellH);
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    const LAYERS = [
-      { k: 5,  len: 0.44, baseTilt: 0.28, yOff: 0.14, phase: 0.0 },
-      { k: 7,  len: 0.68, baseTilt: 0.52, yOff: 0.07, phase: 0.42 },
-      { k: 9,  len: 0.92, baseTilt: 0.76, yOff: 0.00, phase: 0.85 },
-      { k: 11, len: 1.12, baseTilt: 0.98, yOff: -0.07, phase: 1.28 }
-    ];
-
-    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const mix = (a, b, t) => a + (b - a) * t;
-    const ease = (x) => {
-      const t = clamp(x, 0, 1);
-      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    };
-
-    function petalPoint(layerIdx, i, u, v, bloom) {
-      const L = LAYERS[layerIdx];
-      const phi = (2 * Math.PI * i) / L.k + L.phase;
-      const tilt = mix(0.06 + layerIdx * 0.04, L.baseTilt, bloom);
-      const curl = 0.24 * bloom * u * u;
-      const a = tilt + curl;
-
-      const along = u * L.len;
-      const rad = along * Math.sin(a) + 0.05;
-      const cup = 0.14 * u * (1 - v * v);
-      const py = along * Math.cos(a) + L.yOff - 0.10 * v * v * u + cup * 0.25;
-      const width = L.len * 0.42 * Math.pow(Math.sin(Math.PI * u), 0.75);
-      const tang = v * width;
-
-      const cp = Math.cos(phi), sp = Math.sin(phi);
-      return {
-        x: rad * cp - tang * sp,
-        y: py,
-        z: rad * sp + tang * cp
-      };
-    }
-
-    function normalize(v) {
-      const len = Math.hypot(v.x, v.y, v.z) || 1;
-      return { x: v.x / len, y: v.y / len, z: v.z / len };
-    }
-
-    const LIGHT = normalize({ x: -0.45, y: 0.65, z: 0.60 });
-
-    function petalColor(shade) {
-      const s = clamp(shade, 0, 1);
-      let r, g, b;
-      if (s < 0.4) {
-        const k = s / 0.4;
-        r = mix(95, 205, k);
-        g = mix(10, 28, k);
-        b = mix(52, 108, k);
-      } else if (s < 0.8) {
-        const k = (s - 0.4) / 0.4;
-        r = mix(205, 255, k);
-        g = mix(28, 120, k);
-        b = mix(108, 185, k);
-      } else {
-        const k = (s - 0.8) / 0.2;
-        r = 255;
-        g = mix(120, 242, k);
-        b = mix(185, 250, k);
+      function getUserPhrase() {
+        var startParam = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+        if (startParam) {
+          var decoded = decodeBase64Url(startParam);
+          if (decoded && decoded.trim()) return decoded.trim() + ' ';
+        }
+        var urlText = new URLSearchParams(window.location.search).get('text');
+        if (urlText && urlText.trim()) return urlText.trim() + ' ';
+        return 'для тебе ';
       }
-      return rgb(${r | 0},${g | 0},${b | 0});
-    }
 
-    const CYCLE = 15.0;
-    const DISSOLVE_AT = 10.6;
-    let particles = [];
-    let isDissolving = false;
-    let lastGrid = [];
-    let startTime = performance.now();
-    let prevTime = startTime;
+      var WORD = getUserPhrase();
 
-    function buildFlowerFrame(t) {
-      const bloom = ease((t - 0.5) / 4.3);
-      const scaleIn = ease(t / 1.1);
-      const yaw = t * 0.45;
-      const pitch = 0.78;
-      const cy = Math.cos(yaw), sy = Math.sin(yaw);
-      const cx = Math.cos(pitch), sx = Math.sin(pitch);
+      var rawCode = [
+        '<span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):',
+        '    k, length = LAYERS[layer]',
+        '    phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span>',
+        '    tilt = <span class="fn">mix</span>(<span class="num">0.06</span>, <span class="num">0.30</span> + layer * <span class="num">0.21</span>, <span class="fn">ease</span>(bloom))',
+        '    a = tilt + <span class="fn">curl</span>(bloom) * u * u',
+        '    width = length * math.<span class="fn">sin</span>(math.pi * u) ** <span class="num">0.75</span>',
+        '    <span class="kw">return</span> <span class="fn">rotate</span>(phi, <span class="fn">along</span>(u * length, a), v * width)',
+        '',
+        '<span class="kw">def</span> <span class="fn">shade</span>(normal, light=(<span class="num">-0.45</span>, <span class="num">-0.70</span>, <span class="num">0.55</span>)):',
+        '    diffuse = <span class="fn">max</span>(<span class="num">0.0</span>, <span class="fn">dot</span>(normal, light))',
+        '    rim = (<span class="num">1.0</span> - <span class="fn">abs</span>(normal.z)) ** <span class="num">2.2</span> * <span class="num">0.35</span>',
+        '    <span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim',
+        '',
+        '<span class="kw">def</span> <span class="fn">render</span>(screen, t):',
+        '    bloom = <span class="fn">ease</span>((t - <span class="num">0.7</span>) / <span class="num">4.3</span>)',
+        '    zbuf = [[math.inf] * screen.cols <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(screen.rows)]',
+        '    <span class="kw">for</span> layer, (k, _) <span class="kw">in</span> <span class="fn">enumerate</span>(LAYERS):',
+        '        <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(k):',
+        '            <span class="kw">for</span> u, v <span class="kw">in</span> <span class="fn">grid</span>(<span class="num">16</span>, <span class="num">13</span>):',
+        '                p, n = <span class="fn">petal</span>(layer, i, u, v, bloom)',
+        '                x, y, depth = <span class="fn">project</span>(p, yaw=t * <span class="num">0.45</span>)',
+        '                <span class="kw">if</span> depth &lt; zbuf[y][x]:',
+        '                    zbuf[y][x] = depth',
+        '                    ch = WORD[(x + y * <span class="num">3</span>) % <span class="fn">len</span>(WORD)]',
+        '                    screen.<span class="fn">put</span>(x, y, ch, <span class="fn">pink</span>(<span class="fn">shade</span>(n)))',
+        '    screen.<span class="fn">glow</span>(radius=<span class="num">5</span>, strength=<span class="num">0.55</span>)',
+        '',
+        '<span class="kw">def</span> <span class="fn">dissolve</span>(particles, dt, t):',
+        '    <span class="kw">for</span> p <span class="kw">in</span> particles:',
+        '        p.x += p.vx * dt',
+        '        p.y += math.<span class="fn">sin</span>(t * <span class="num">3</span> + p.phase) * <span class="num">18</span> * dt',
+        '        p.<span class="fn">fade</span>(<span class="num">1.7</span>)',
+        '',
+        '<span class="kw">def</span> <span class="fn">main</span>():',
+        '    screen = <span class="fn">Screen</span>(title=<span class="str">"' + WORD.trim().replace(/</g, '&lt;') + ' 🌸"</span>)',
+        '    <span class="kw">while</span> screen.open:',
+        '        t = screen.time % <span class="num">15</span>',
+        '        <span class="fn">render</span>(screen, t) <span class="kw">if</span> t &lt; <span class="num">10.6</span> <span class="kw">else</span> <span class="fn">dissolve</span>(screen)',
+        '        screen.<span class="fn">flip</span>(fps=<span class="num">60</span>)'
+      ];
 
-      const zbuf = new Float32Array(cols * rows).fill(-1e9);
-      const cells = new Array(cols * rows).fill(null);
+      codeLinesEl.innerHTML = rawCode
+        .map(function (html, idx) {
+          return '<div class="line"><span class="ln">' + (idx + 6) + '</span><span>' + html + '</span></div>';
+        })
+        .join('');
+      var lineEls = Array.prototype.slice.call(codeLinesEl.children);
 
-      const minDim = Math.min(W, H);
-      const focal = minDim * 0.98 * (0.25 + 0.75 * scaleIn);
-      const centerX = W * 0.5;
-      const centerY = H * 0.42;
+      document.getElementById('closeCode').addEventListener('click', function () {
+        document.getElementById('codeWindow').classList.add('hidden');
+      });
 
-      const uSteps = 17;
-      const vSteps = 13;
+      var canvas = document.getElementById('scene');
+      var ctx = canvas.getContext('2d');
+      var glowCanvas = document.createElement('canvas');
+      var glowCtx = glowCanvas.getContext('2d');
 
-      for (let layer = 0; layer < LAYERS.length; layer++) {
-        const k = LAYERS[layer].k;
-        for (let i = 0; i < k; i++) {
-          for (let ui = 1; ui <= uSteps; ui++) {
-            const u = ui / (uSteps + 0.5);
-            for (let vi = 0; vi <= vSteps; vi++) {
-              const v = (vi / vSteps) * 2 - 1;
-              const p = petalPoint(layer, i, u, v, bloom);
-              const pu = petalPoint(layer, i, Math.min(0.99, u + 0.02), v, bloom);
-              const pv = petalPoint(layer, i, u, Math.min(1.0, v + 0.04), bloom);
+      var W = 0, H = 0, DPR = 1;
+      var cellW = 9, cellH = 11, cols = 50, rows = 44;
 
-              // Нормаль поверхні
-              const du = { x: pu.x - p.x, y: pu.y - p.y, z: pu.z - p.z };
-              const dv = { x: pv.x - p.x, y: pv.y - p.y, z: pv.z - p.z };
-              const nRaw = normalize({
-                x: du.y * dv.z - du.z * dv.y,
-                y: du.z * dv.x - du.x * dv.z,
-                z: du.x * dv.y - du.y * dv.x
-              });
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth || 360;
+        H = window.innerHeight || 640;
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        glowCanvas.width = Math.max(1, Math.floor(W * 0.5));
+        glowCanvas.height = Math.max(1, Math.floor(H * 0.5));
 
-              // Обертання навколо Y (yaw) та X (pitch)
-              const x1 = p.x * cy - p.z * sy;
-              const z1 = p.x * sy + p.z * cy;
-              const y2 = p.y * cx - z1 * sx;
-              const z2 = p.y * sx + z1 * cx;
+        var minDim = Math.min(W, H);
+        cellH = Math.max(9, Math.min(13, Math.round(minDim / 42)));
+        cellW = Math.round(cellH * 0.78);
+        cols = Math.max(1, Math.ceil(W / cellW));
+        rows = Math.max(1, Math.ceil(H / cellH));
+      }
+      window.addEventListener('resize', resize);
+      resize();
 
-              const nx1 = nRaw.x * cy - nRaw.z * sy;
-              const nz1 = nRaw.x * sy + nRaw.z * cy;
-              const ny2 = nRaw.y * cx - nz1 * sx;
-              const nz2 = nRaw.y * sx + nz1 * cx;
+      var LAYERS = [
+        { k: 5,  len: 0.44, baseTilt: 0.28, yOff: 0.14, phase: 0.0 },
+        { k: 7,  len: 0.68, baseTilt: 0.52, yOff: 0.07, phase: 0.42 },
+        { k: 9,  len: 0.92, baseTilt: 0.76, yOff: 0.00, phase: 0.85 },
+        { k: 11, len: 1.12, baseTilt: 0.98, yOff: -0.07, phase: 1.28 }
+      ];
 
-              const camDist = 3.25;
-              const invZ = focal / (camDist - z2);
-              const sxPos = centerX + x1 * invZ;
-              const syPos = centerY - y2 * invZ;
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      function mix(a, b, t) { return a + (b - a) * t; }
+      function ease(x) {
+        var t = clamp(x, 0, 1);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
 
-              const gx = Math.floor(sxPos / cellW);
-              const gy = Math.floor(syPos / cellH);
-              if (gx < 0  gx >= cols  gy < 0 || gy >= rows) continue;
+      function petalPoint(layerIdx, i, u, v, bloom) {
+        var L = LAYERS[layerIdx];
+        var phi = (2 * Math.PI * i) / L.k + L.phase;
+        var tilt = mix(0.06 + layerIdx * 0.04, L.baseTilt, bloom);
+        var curl = 0.24 * bloom * u * u;
+        var a = tilt + curl;
+        var along = u * L.len;
+        var rad = along * Math.sin(a) + 0.05;
+        var cup = 0.14 * u * (1 - v * v);
+        var py = along * Math.cos(a) + L.yOff - 0.10 * v * v * u + cup * 0.25;
+        var width = L.len * 0.42 * Math.pow(Math.sin(Math.PI * u), 0.75);
+        var tang = v * width;
+        var cp = Math.cos(phi), sp = Math.sin(phi);
+        return { x: rad * cp - tang * sp, y: py, z: rad * sp + tang * cp };
+      }
 
-              const idx = gy * cols + gx;
-              if (z2 > zbuf[idx]) {
-                zbuf[idx] = z2;
-                const dotL = Math.abs(nx1 * LIGHT.x + ny2 * LIGHT.y + nz2 * LIGHT.z);
-                const rim = Math.pow(1 - Math.abs(nz2), 2.2) * 0.35;
-                const shade = 0.10 + 0.78 * dotL + rim;
-                const ch = WORD[(gx + gy * 3) % WORD.length];
-                cells[idx] = {
-                  x: gx * cellW,
-                  y: gy * cellH,
-                  ch,
-                  shade,
-                  color: petalColor(shade)
-                };
+      function normalize(v) {
+        var len = Math.hypot(v.x, v.y, v.z) || 1;
+        return { x: v.x / len, y: v.y / len, z: v.z / len };
+      }
+
+      var LIGHT = normalize({ x: -0.45, y: 0.65, z: 0.60 });
+
+      function petalColor(shade) {
+        var s = clamp(shade, 0, 1);
+        var r, g, b, k;
+        if (s < 0.4) {
+          k = s / 0.4;
+          r = mix(95, 205, k); g = mix(10, 28, k); b = mix(52, 108, k);
+        } else if (s < 0.8) {
+          k = (s - 0.4) / 0.4;
+          r = mix(205, 255, k); g = mix(28, 120, k); b = mix(108, 185, k);
+        } else {
+          k = (s - 0.8) / 0.2;
+          r = 255; g = mix(120, 242, k); b = mix(185, 250, k);
+        }
+        return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')';
+      }
+
+      var CYCLE = 15.0;
+      var DISSOLVE_AT = 10.6;
+      var particles = [];
+      var isDissolving = false;
+      var lastGrid = [];
+      var startTime = performance.now();
+      var prevTime = startTime;
+
+      function buildFlowerFrame(t) {
+        var bloom = ease((t - 0.5) / 4.3);
+        var scaleIn = ease(t / 1.1);
+        var yaw = t * 0.45;
+        var pitch = 0.78;
+        var cy = Math.cos(yaw), sy = Math.sin(yaw);
+        var cx = Math.cos(pitch), sx = Math.sin(pitch);
+
+        var zbuf = new Float32Array(cols * rows);
+        zbuf.fill(-1e9);
+        var cells = new Array(cols * rows);
+
+        var minDim = Math.min(W, H);
+        var focal = minDim * 0.98 * (0.25 + 0.75 * scaleIn);
+        var centerX = W * 0.5;
+        var centerY = H * 0.42;
+
+        var uSteps = 17;
+        var vSteps = 13;
+
+        for (var layer = 0; layer < LAYERS.length; layer++) {
+          var k = LAYERS[layer].k;
+          for (var i = 0; i < k; i++) {
+            for (var ui = 1; ui <= uSteps; ui++) {
+              var u = ui / (uSteps + 0.5);
+              for (var vi = 0; vi <= vSteps; vi++) {
+                var v = (vi / vSteps) * 2 - 1;
+                var p = petalPoint(layer, i, u, v, bloom);
+                var pu = petalPoint(layer, i, Math.min(0.99, u + 0.02), v, bloom);
+                var pv = petalPoint(layer, i, u, Math.min(1.0, v + 0.04), bloom);
+
+                var du = { x: pu.x - p.x, y: pu.y - p.y, z: pu.z - p.z };
+                var dv = { x: pv.x - p.x, y: pv.y - p.y, z: pv.z - p.z };
+                var nRaw = normalize({
+                  x: du.y * dv.z - du.z * dv.y,
+                  y: du.z * dv.x - du.x * dv.z,
+                  z: du.x * dv.y - du.y * dv.x
+                });
+
+                var x1 = p.x * cy - p.z * sy;
+                var z1 = p.x * sy + p.z * cy;
+                var y2 = p.y * cx - z1 * sx;
+                var z2 = p.y * sx + z1 * cx;
+
+                var nx1 = nRaw.x * cy - nRaw.z * sy;
+                var nz1 = nRaw.x * sy + nRaw.z * cy;
+                var ny2 = nRaw.y * cx - nz1 * sx;
+                var nz2 = nRaw.y * sx + nz1 * cx;
+
+                var invZ = focal / (3.25 - z2);
+                var sxPos = centerX + x1 * invZ;
+                var syPos = centerY - y2 * invZ;
+
+                var gx = Math.floor(sxPos / cellW);
+                var gy = Math.floor(syPos / cellH);
+                if (gx < 0 || gx >= cols || gy < 0 || gy >= rows) continue;
+
+                var idx = gy * cols + gx;
+                if (z2 > zbuf[idx]) {
+                  zbuf[idx] = z2;
+                  var dotL = Math.abs(nx1 * LIGHT.x + ny2 * LIGHT.y + nz2 * LIGHT.z);
+                  var rim = Math.pow(1 - Math.abs(nz2), 2.2) * 0.35;
+                  var shade = 0.10 + 0.78 * dotL + rim;
+                  var ch = WORD[(gx + gy * 3) % WORD.length];
+                  cells[idx] = { x: gx * cellW, y: gy * cellH, ch: ch, shade: shade, color: petalColor(shade) };
+                }
               }
             }
           }
         }
+        return cells;
       }
-      return cells;
-    }
 
-    function spawnParticles(grid) {
-      particles = [];
-      const cx = W * 0.5;
-      const cy = H * 0.42;
-      for (const cell of grid) {
-        if (!cell) continue;
-        const dx = cell.x - cx;
-        const dy = cell.y - cy;
-        const angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.8;
-        const speed = 18 + Math.random() * 65;
-        particles.push({
-          x: cell.x,
-          y: cell.y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 12,
-          ch: cell.ch,
-          color: cell.color,
-          shade: cell.shade,
-          alpha: 1,
-          decay: 0.25 + Math.random() * 0.28,
-          phase: Math.random() * Math.PI * 2
-        });
+      function spawnParticles(grid) {
+        particles = [];
+        var cx = W * 0.5;
+        var cy = H * 0.42;
+        for (var idx = 0; idx < grid.length; idx++) {
+          var cell = grid[idx];
+          if (!cell) continue;
+          var dx = cell.x - cx;
+          var dy = cell.y - cy;
+          var angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.8;
+          var speed = 18 + Math.random() * 65;
+          particles.push({
+            x: cell.x, y: cell.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 12,
+            ch: cell.ch, color: cell.color, shade: cell.shade,
+            alpha: 1, decay: 0.25 + Math.random() * 0.28,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
       }
-    }
 
-    function updateCodeScroll(t) {
-      const progress = t / CYCLE;
-      const activeIdx = Math.min(rawCode.length - 1, Math.floor(progress * rawCode.length));
-      for (let i = 0; i < lineEls.length; i++) {
-        lineEls[i].classList.toggle('active', i === activeIdx);
+      function updateCodeScroll(t) {
+        var activeIdx = Math.min(rawCode.length - 1, Math.floor((t / CYCLE) * rawCode.length));
+        for (var i = 0; i < lineEls.length; i++) {
+          lineEls[i].classList.toggle('active', i === activeIdx);
+        }
+        var lineH = 19;
+        var maxOffset = Math.max(0, rawCode.length * lineH - 96);
+        var offset = clamp((activeIdx - 2) * lineH, 0, maxOffset);
+        codeLinesEl.style.transform = 'translateY(' + (-offset) + 'px)';
       }
-      const lineH = 19;
-      const maxOffset = Math.max(0, rawCode.length * lineH - 96);
-      const offset = clamp((activeIdx - 2) * lineH, 0, maxOffset);
-      codeLinesEl.style.transform = translateY(${-offset}px);
-    }
 
-    function animate(now) {
-      const dt = Math.min(0.05, (now - prevTime) / 1000);
-      prevTime = now;
-      const t = ((now - startTime) / 1000) % CYCLE;
+      function animate(now) {
+        var dt = Math.min(0.05, (now - prevTime) / 1000);
+        prevTime = now;
+        var t = ((now - startTime) / 1000) % CYCLE;
 
-      updateCodeScroll
-            (t);
+        updateCodeScroll(t);
 
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, W, H);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, W, H);
+        glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
 
-      glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+        ctx.font = '600 ' + cellH + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textBaseline = 'top';
+        glowCtx.font = '600 ' + (cellH * 0.5) + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
+        glowCtx.textBaseline = 'top';
 
-      const font = 600 ${cellH}px ui-monospace, SFMono-Regular, Menlo, monospace;
-      ctx.font = font;
-      ctx.textBaseline = 'top';
-      glowCtx.font = 600 ${cellH * 0.5}px ui-monospace, SFMono-Regular, Menlo, monospace;
-      glowCtx.textBaseline = 'top';
-
-      if (t < DISSOLVE_AT) {
-        isDissolving = false;
-        const grid = buildFlowerFrame(t);
-        lastGrid = grid;
-
-        for (const c of grid) {
-          if (!c) continue;
-          ctx.fillStyle = c.color;
-          ctx.fillText(c.ch, c.x, c.y);
-          if (c.shade > 0.45) {
-            glowCtx.fillStyle = c.color;
-            glowCtx.fillText(c.ch, c.x * 0.5, c.y * 0.5);
+        var i, c, p;
+        if (t < DISSOLVE_AT) {
+          isDissolving = false;
+          var grid = buildFlowerFrame(t);
+          lastGrid = grid;
+          for (i = 0; i < grid.length; i++) {
+            c = grid[i];
+            if (!c) continue;
+            ctx.fillStyle = c.color;
+            ctx.fillText(c.ch, c.x, c.y);
+            if (c.shade > 0.45) {
+              glowCtx.fillStyle = c.color;
+              glowCtx.fillText(c.ch, c.x * 0.5, c.y * 0.5);
+            }
           }
-        }
-      } else {
-        if (!isDissolving) {
-          isDissolving = true;
-          spawnParticles(lastGrid);
-        }
-        for (const p of particles) {
-          if (p.alpha <= 0.01) continue;
-          p.x += p.vx * dt;
-          p.y += (p.vy + Math.sin(t * 3 + p.phase) * 18) * dt;
-          p.alpha = Math.max(0, p.alpha - p.decay * dt);
-
-          ctx.globalAlpha = p.alpha;
-          ctx.fillStyle = p.color;
-          ctx.fillText(p.ch, p.x, p.y);
-
-          if (p.shade > 0.45) {
-            glowCtx.globalAlpha = p.alpha;
-            glowCtx.fillStyle = p.color;
-            glowCtx.fillText(p.ch, p.x * 0.5, p.y * 0.5);
+        } else {
+          if (!isDissolving) {
+            isDissolving = true;
+            spawnParticles(lastGrid);
           }
+          for (i = 0; i < particles.length; i++) {
+            p = particles[i];
+            if (p.alpha <= 0.01) continue;
+            p.x += p.vx * dt;
+            p.y += (p.vy + Math.sin(t * 3 + p.phase) * 18) * dt;
+            p.alpha = Math.max(0, p.alpha - p.decay * dt);
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = p.color;
+            ctx.fillText(p.ch, p.x, p.y);
+            if (p.shade > 0.45) {
+              glowCtx.globalAlpha = p.alpha;
+              glowCtx.fillStyle = p.color;
+              glowCtx.fillText(p.ch, p.x * 0.5, p.y * 0.5);
+            }
+          }
+          ctx.globalAlpha = 1;
+          glowCtx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
-        glowCtx.globalAlpha = 1;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.55;
+        if ('filter' in ctx) ctx.filter = 'blur(5px)';
+        ctx.drawImage(glowCanvas, 0, 0, W, H);
+        ctx.restore();
+
+        requestAnimationFrame(animate);
       }
-      // Накладання м'якого рожевого світіння (screen.glow)
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.55;
-      ctx.filter = 'blur(5px)';
-      ctx.drawImage(glowCanvas, 0, 0, W, H);
-      ctx.restore();
 
       requestAnimationFrame(animate);
+    } catch (err) {
+      if (codeLinesEl) {
+        codeLinesEl.innerHTML = '<div class="line" style="color:#ff5f56;white-space:normal">Error: ' + String(err) + '</div>';
+      }
     }
-
-    requestAnimationFrame(animate);
+  })();
   </script>
 </body>
 </html>
