@@ -1,0 +1,82 @@
+for (let i = 0; i < lineEls.length; i++) {
+        lineEls[i].classList.toggle('active', i === activeIdx);
+      }
+      const lineH = 19;
+      const maxOffset = Math.max(0, rawCode.length * lineH - 96);
+      const offset = clamp((activeIdx - 2) * lineH, 0, maxOffset);
+      codeLinesEl.style.transform = translateY(${-offset}px);
+    }
+
+    function animate(now) {
+      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+      const t = ((now - startTime) / 1000) % CYCLE;
+
+      updateCodeScroll(t);
+
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, W, H);
+
+      glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+
+      const font = 600 ${cellH}px ui-monospace, SFMono-Regular, Menlo, monospace;
+      ctx.font = font;
+      ctx.textBaseline = 'top';
+      glowCtx.font = 600 ${cellH * 0.5}px ui-monospace, SFMono-Regular, Menlo, monospace;
+      glowCtx.textBaseline = 'top';
+
+      if (t < DISSOLVE_AT) {
+        isDissolving = false;
+        const grid = buildFlowerFrame(t);
+        lastGrid = grid;
+
+        for (const c of grid) {
+          if (!c) continue;
+          ctx.fillStyle = c.color;
+          ctx.fillText(c.ch, c.x, c.y);
+          if (c.shade > 0.45) {
+            glowCtx.fillStyle = c.color;
+            glowCtx.fillText(c.ch, c.x * 0.5, c.y * 0.5);
+          }
+        }
+      } else {
+        if (!isDissolving) {
+          isDissolving = true;
+          spawnParticles(lastGrid);
+        }
+        for (const p of particles) {
+          if (p.alpha <= 0.01) continue;
+          p.x += p.vx * dt;
+          p.y += (p.vy + Math.sin(t * 3 + p.phase) * 18) * dt;
+          p.alpha = Math.max(0, p.alpha - p.decay * dt);
+
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.ch, p.x, p.y);
+
+          if (p.shade > 0.45) {
+            glowCtx.globalAlpha = p.alpha;
+            glowCtx.fillStyle = p.color;
+            glowCtx.fillText(p.ch, p.x * 0.5, p.y * 0.5);
+          }
+        }
+        ctx.globalAlpha = 1;
+        glowCtx.globalAlpha = 1;
+      }
+
+      // Накладання м'якого рожевого світіння (screen.glow)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.55;
+      ctx.filter = 'blur(5px)';
+      ctx.drawImage(glowCanvas, 0, 0, W, H);
+      ctx.restore();
+
+      requestAnimationFrame(animate);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
